@@ -19,6 +19,13 @@
 - 第一次登入時，若此網站瀏覽器仍有舊版 `localStorage` 旅程，會將其遷移到登入帳戶的 Firestore 文件，確認寫入後才移除舊快取。新瀏覽器不會載入公開範例旅程。
 - 跨帳戶分享與免登入偏好邀請暫未啟用，避免繞過所有者權限規則。
 
+## AI 旅程小幫手
+
+- 登入後可從右下角懸浮圖標開啟對話視窗；對話暫存在目前瀏覽器記憶體，不會寫進 Firestore。
+- 送出問題時會提供 Google Gemini 使用者的問題，以及目前旅程的目的地、日期與已排定站點（含名稱、時間與交通方式）；不會自動傳送同行者姓名或地址。對話只存在目前瀏覽器記憶體。
+- Firebase AI Logic 已整合 Gemini Developer API SDK；呼叫功能須先在 Firebase Console 接受 Gemini API 附加服務條款、啟用 AI Logic，並註冊 reCAPTCHA Enterprise App Check 網站金鑰至 `firebase-config.js`。
+- `assistantGroundingEnabled` 預設為 `false`。Google Maps 附近搜尋與 Google Search 即時查證尚未啟用；這些查詢需要啟用付費帳務方案，並可能超過每月免費搜尋額度後計費。未啟用時，介面會阻擋這類查詢，不會送出。
+
 ## 發布 Firestore Security Rules
 
 `firestore.rules` 是此資料結構的安全規則原型，`firebase.json` 已指向規則檔。現行規則已透過 Firebase Console 發布至 `default` 資料庫，並保留原有 tasks、events、categories 規則。後續更新可在已登入 Firebase CLI 的環境執行 `firebase deploy --only firestore:rules`。
