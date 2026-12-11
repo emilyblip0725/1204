@@ -1,29 +1,26 @@
 # 漫遊｜旅程規劃工作室
 
-依《旅遊行程管理系統_最終系統規格書》製作的純前端示範。使用原生 HTML、CSS、JavaScript；沒有 Firebase、第三方資料 API 或建置工具。旅程資料保存在瀏覽器 `localStorage`。
+原生 HTML、CSS、JavaScript 製作的旅程規劃介面，使用 Firebase Authentication 提供 Google 登入。旅程內容目前仍是瀏覽器內的示範資料。
 
-## 開啟
+## Firebase 設定
 
-直接以瀏覽器開啟 `index.html`。也可以將此資料夾放到任何靜態網站主機。若直接開啟檔案，偏好／分享連結只適用於相同瀏覽器的本機示範資料。
+1. 在 Firebase Console 建立專案並新增 Web app。
+2. 到 **Authentication → Sign-in method** 啟用 **Google** 登入。
+3. 到 **Authentication → Settings → Authorized domains** 加入實際網站網域；本機開發可加入 `localhost`。
+4. 從專案設定的 Web app SDK 設定複製 `apiKey`、`authDomain`、`projectId`、`appId`，填入 `firebase-config.js`。
+5. 以本機網站伺服器或靜態網站主機開啟；ES modules 不支援以 `file://` 直接開啟。
+
+完成後，使用者登入前只會看到登入畫面；登入狀態由 Firebase Auth 持續管理，也可從左下角帳戶選單登出。
+
+## 資料存取提醒
+
+目前登入閘門只控制前端畫面，旅程仍來自 `data.js` 並儲存在瀏覽器 `localStorage`。這不會提供私有資料的伺服器端保護，也不會依登入者分隔旅程。若要讓每位使用者只讀取獲授權的資料，下一步需把資料移至 Cloud Firestore，並使用 Firebase Security Rules 驗證 `request.auth.uid` 與旅程成員權限；不要將私密資料當成安全地存放在前端。
 
 ## 檔案
 
-- `index.html`：頁面骨架與功能導覽
-- `styles.css`：響應式介面樣式
-- `app.js`：畫面、表單、行程與預算互動
-- `data.js`：明確標為示範的旅程與候選
-- `services.js`：本機儲存與旅程資料存取介面；後續可替換成 Firebase repository
-- `verify.js`：資料存取流程 smoke test
-
-## 示範限制
-
-Google 登入、外部搜尋、分享權限和邀請權杖都只在前端模擬。它們不構成真實身份驗證或安全權限控制。正式串接前須加入 Firebase Authentication、Firestore、Security Rules 及伺服器端邀請權杖驗證。示範候選不是即時價格、營業時間、評價或交通資料。
-
-## 檢查
-
-```sh
-node --check app.js
-node --check services.js
-node --check data.js
-node verify.js
-```
+- `index.html`：頁面與程式載入
+- `firebase-config.js`：Firebase Web app 設定
+- `firebase-auth.js`：Google 登入、登出與登入狀態
+- `app.js`：畫面與互動
+- `services.js`：本機示範資料存取
+- `data.js`：示範旅程

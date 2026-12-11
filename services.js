@@ -23,6 +23,5 @@ window.TripStore = (()=>{
   function createLink(id,purpose){const trip=current(id);const token=crypto.randomUUID?crypto.randomUUID():`${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;trip.invitations[purpose]={token,createdAt:new Date().toISOString(),revoked:false,purpose,expiresAt:new Date(Date.now()+30*86400000).toISOString()};persist();return token}
   function invitation(id,purpose,token){const trip=current(id);const row=trip?.invitations?.[purpose];return row&&row.token===token&&!row.revoked&&new Date(row.expiresAt)>new Date()?row:null}
   function revokeLink(id,purpose){const trip=current(id);if(trip.invitations[purpose])trip.invitations[purpose].revoked=true;persist()}
-  function login(name){state.user={name:name||'林怡安',role:'旅程規劃者',simulated:true};persist()}
-  return{init,persist,current,updateTrip,addTrip,addItem,updateItem,removeItem,savePreference,saveDay,setSelection,createLink,invitation,revokeLink,login,get state(){return state}};
+  return{init,persist,current,updateTrip,addTrip,addItem,updateItem,removeItem,savePreference,saveDay,setSelection,createLink,invitation,revokeLink,get state(){return state}};
 })();
