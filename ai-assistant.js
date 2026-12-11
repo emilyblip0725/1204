@@ -9,7 +9,9 @@
   const locationStatus = document.querySelector("#assistant-location-status");
   const suggestions = document.querySelector("#assistant-suggestions");
   const firebase = window.FirebaseAuth;
-  let user = firebase?.currentUser || null;
+  // Auth may finish restoring its session before this module loads. Read the
+  // app-level snapshot as well as Firebase's state to avoid hiding the launcher.
+  let user = window.appAuthUser !== undefined ? window.appAuthUser : firebase?.currentUser || null;
   let locationCoordinates = null;
   let busy = false;
   let history = [];
