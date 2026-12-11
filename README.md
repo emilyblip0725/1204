@@ -1,26 +1,41 @@
 # 漫遊｜旅程規劃工作室
 
-原生 HTML、CSS、JavaScript 製作的旅程規劃介面，使用 Firebase Authentication 提供 Google 登入。旅程內容目前仍是瀏覽器內的示範資料。
+原生 HTML、CSS、JavaScript 旅程規劃介面。使用 Firebase Authentication 提供 Google 登入，並將登入者的旅程存入 Cloud Firestore。
 
-## Firebase 設定
+## Firebase 專案
 
-1. 在 Firebase Console 建立專案並新增 Web app。
-2. 到 **Authentication → Sign-in method** 啟用 **Google** 登入。
-3. 到 **Authentication → Settings → Authorized domains** 加入實際網站網域；本機開發可加入 `localhost`。
-4. 從專案設定的 Web app SDK 設定複製 `apiKey`、`authDomain`、`projectId`、`appId`，填入 `firebase-config.js`。
-5. 以本機網站伺服器或靜態網站主機開啟；ES modules 不支援以 `file://` 直接開啟。
+- 專案：`shixu-schedule-task`
+- Web app：拾序 GitHub Pages
+- Firestore：`default` Enterprise 資料庫（asia-east1）
+- Google 登入供應商與 `emilyblip0725.github.io` 網域已在 Firebase 啟用／授權。
+- Web app 設定位於 `firebase-config.js`。Firebase Web API key 是用戶端設定值；Firestore Security Rules 才是資料存取保護。
 
-完成後，使用者登入前只會看到登入畫面；登入狀態由 Firebase Auth 持續管理，也可從左下角帳戶選單登出。
+## Firestore 資料與存取
 
-## 資料存取提醒
+- 每個 Firebase Auth UID 對應一份 `users/{uid}` 文件，文件內含該帳戶的 `trips` 清單與伺服器時間戳記。
+- 旅程文件只允許已登入且 UID 與文件路徑相同的帳戶讀寫；集合列舉和其他帳戶資料皆拒絕。
+- 同一個 Firebase 專案已有 `/users/{uid}/tasks`、`events`、`categories` 私人資料。本次規則保留其既有欄位驗證與 UID 專屬存取；其他未列出的集合與子集合仍拒絕。
+- 每個帳戶最多 20 趟旅程；用戶端會在資料超過約 700 KB 時停止儲存，預留 Firestore 文件大小空間。
+- 第一次登入時，若此網站瀏覽器仍有舊版 `localStorage` 旅程，會將其遷移到登入帳戶的 Firestore 文件，確認寫入後才移除舊快取。新瀏覽器不會載入公開範例旅程。
+- 跨帳戶分享與免登入偏好邀請暫未啟用，避免繞過所有者權限規則。
 
-目前登入閘門只控制前端畫面，旅程仍來自 `data.js` 並儲存在瀏覽器 `localStorage`。這不會提供私有資料的伺服器端保護，也不會依登入者分隔旅程。若要讓每位使用者只讀取獲授權的資料，下一步需把資料移至 Cloud Firestore，並使用 Firebase Security Rules 驗證 `request.auth.uid` 與旅程成員權限；不要將私密資料當成安全地存放在前端。
+## 發布 Firestore Security Rules
+
+`firestore.rules` 是此資料結構的安全規則原型，`firebase.json` 已指向規則檔。現行規則已透過 Firebase Console 發布至 `default` 資料庫，並保留原有 tasks、events、categories 規則。後續更新可在已登入 Firebase CLI 的環境執行 `firebase deploy --only firestore:rules`。
+
+規則採每位使用者一份文件，並驗證所有者 UID、頂層欄位、旅程清單上限與伺服器時間戳記。Firestore 文件本身的巢狀旅程欄位目前沒有逐欄驗證；若要大規模公開使用，應進一步拆分旅程文件並加強巢狀資料驗證。
+
+## 開啟
+
+以本機網站伺服器或 GitHub Pages 開啟；ES modules 不支援以 `file://` 直接開啟。GitHub Pages 網址：<https://emilyblip0725.github.io/1204/>。
 
 ## 檔案
 
 - `index.html`：頁面與程式載入
 - `firebase-config.js`：Firebase Web app 設定
-- `firebase-auth.js`：Google 登入、登出與登入狀態
+- `firebase-auth.js`：Google 登入、登出及 Firestore SDK
+- `services.js`：依 UID 載入與儲存旅程
+- `firestore.rules`：所有者專屬資料權限
+- `firebase.json`：Firestore 規則檔路徑
 - `app.js`：畫面與互動
-- `services.js`：本機示範資料存取
-- `data.js`：示範旅程
+- `data.js`：空白的初始資料；登入後使用 Firestore

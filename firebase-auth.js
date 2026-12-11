@@ -6,11 +6,22 @@ import {
   signInWithPopup,
   signOut,
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {
+  doc,
+  getDoc,
+  getFirestore,
+  serverTimestamp,
+  setDoc,
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 const configured = Object.values(firebaseConfig).every(
   (value) => value && !value.startsWith("YOUR_"),
 );
+
+const app = configured ? initializeApp(firebaseConfig) : null;
+const auth = app ? getAuth(app) : null;
+const firestore = app ? getFirestore(app, "default") : null;
 
 window.FirebaseAuth = {
   configured,
@@ -18,19 +29,32 @@ window.FirebaseAuth = {
     if (!configured) {
       throw new Error("請先在 firebase-config.js 填入 Firebase 網頁應用程式設定。");
     }
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
     await signInWithPopup(auth, new GoogleAuthProvider());
   },
   async signOut() {
-    const app = initializeApp(firebaseConfig);
-    await signOut(getAuth(app));
+    await signOut(auth);
+  },
+  async loadUserData(uid) {
+    if (!auth?.currentUser || auth.currentUser.uid !== uid) {
+      throw new Error("請先以這個 Google 帳戶登入，再讀取旅程資料。");
+    }
+    const snapshot = await getDoc(doc(firestore, "users", uid));
+    return snapshot.exists() ? snapshot.data() : null;
+  },
+  async saveUserData(uid, trips) {
+    if (!auth?.currentUser || auth.currentUser.uid !== uid) {
+      throw new Error("登入狀態已變更，請重新載入後再試。");
+    }
+    await setDoc(doc(firestore, "users", uid), {
+      uid,
+      trips,
+      updatedAt: serverTimestamp(),
+    });
   },
 };
 
-if (configured) {
-  const app = initializeApp(firebaseConfig);
-  onAuthStateChanged(getAuth(app), (user) => {
+if (auth) {
+  onAuthStateChanged(auth, (user) => {
     window.onFirebaseAuthChange?.(user
       ? { uid: user.uid, name: user.displayName || user.email || "Google 使用者", email: user.email, photoURL: user.photoURL }
       : null);

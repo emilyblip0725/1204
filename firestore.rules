@@ -1,0 +1,143 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Legacy owner data:
+//   users/{uid}/tasks/{taskId}
+//     title, note?, date, time, category, priority, done
+//   users/{uid}/events/{eventId}
+//     title, note?, date, time, endTime?, location?, tone
+//   users/{uid}/categories/{categoryId}
+//     name, color
+//   These documents retain the deployed validators and owner-only CRUD rules.
+//
+// Trip planner profile:
+//   users/{uid}
+//     uid: string, required, immutable, equals both document ID and auth UID.
+//     trips: list, required, at most 20 trip records.
+//     updatedAt: timestamp, required, equals request.time (server timestamp).
+//   This profile is private to its owner. Firestore enforces its 1 MiB document
+//   limit; nested trip fields are not recursively validated by this prototype.
+//
+// Everything else is denied, including unlisted subcollections and queries on
+// the users collection.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Existing task/calendar application validators (kept unchanged).
+    function owns(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validDate(value) {
+      return value is string && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function validTime(value) {
+      return value is string && value.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function optionalText(data, key, maxLength) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLength);
+    }
+
+    function optionalTime(data, key) {
+      return !(key in data) || data[key] == '' || validTime(data[key]);
+    }
+
+    function validTask(data) {
+      return data.keys().hasAll(['title', 'date', 'time', 'category', 'priority', 'done'])
+        && data.keys().hasOnly(['title', 'note', 'date', 'time', 'category', 'priority', 'done'])
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 80
+        && optionalText(data, 'note', 200)
+        && validDate(data.date)
+        && validTime(data.time)
+        && data.category is string
+        && data.category.size() > 0
+        && data.category.size() <= 40
+        && data.priority in ['high', 'medium', 'low']
+        && data.done is bool;
+    }
+
+    function validEvent(data) {
+      return data.keys().hasAll(['title', 'date', 'time', 'tone'])
+        && data.keys().hasOnly(['title', 'note', 'date', 'time', 'endTime', 'location', 'tone'])
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 80
+        && optionalText(data, 'note', 200)
+        && validDate(data.date)
+        && validTime(data.time)
+        && optionalTime(data, 'endTime')
+        && optionalText(data, 'location', 120)
+        && data.tone in ['green', 'coral', 'lavender'];
+    }
+
+    function validCategory(data) {
+      return data.keys().hasAll(['name', 'color'])
+        && data.keys().hasOnly(['name', 'color'])
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 40
+        && data.color in ['#d88c76', '#82a88d', '#8e86bd', '#d4a55f', '#7d9bb7', '#a77e9e', '#88a08b'];
+    }
+
+    // Trip planner profile validator, used on both create and update.
+    function validTripProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'trips', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'trips', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() > 0
+        && data.uid.size() <= 128
+        && data.uid == uid
+        && data.trips is list
+        && data.trips.size() <= 20
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{uid} {
+      // Let the signed-in owner bootstrap only their own absent profile.
+      // Existing profiles must contain the matching immutable UID.
+      allow get: if owns(uid)
+        && (!exists(/databases/$(database)/documents/users/$(uid))
+          || resource.data.uid == uid);
+      allow list: if false;
+
+      allow create: if owns(uid)
+        && validTripProfile(request.resource.data, uid);
+
+      allow update: if owns(uid)
+        && resource.data.uid == uid
+        && request.resource.data.uid == resource.data.uid
+        && validTripProfile(request.resource.data, uid);
+
+      allow delete: if false;
+    }
+
+    // Existing subcollection paths and validation/authorization conditions.
+    match /users/{uid}/tasks/{taskId} {
+      allow read, delete: if owns(uid);
+      allow create, update: if owns(uid) && validTask(request.resource.data);
+    }
+
+    match /users/{uid}/events/{eventId} {
+      allow read, delete: if owns(uid);
+      allow create, update: if owns(uid) && validEvent(request.resource.data);
+    }
+
+    match /users/{uid}/categories/{categoryId} {
+      allow read, delete: if owns(uid);
+      allow create, update: if owns(uid) && validCategory(request.resource.data);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
